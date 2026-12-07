@@ -84,7 +84,30 @@
             issue.links.length > 0;
     }
 
-    async function loadIssue() {
+    let controller = null;
+    let requestId = 0;
+    let currentUrl = root.dataset.apiUrl;
+
+    function clearIssue() {
+        requestId += 1;
+        controller?.abort();
+        content.hidden = true;
+        login.hidden = true;
+        retry.hidden = true;
+        message.textContent = "";
+        details.replaceChildren();
+        fields.replaceChildren();
+        links.replaceChildren();
+        document.getElementById("issue-key").textContent = "";
+        document.getElementById("issue-summary").textContent = "";
+        root.setAttribute("aria-busy", "false");
+    }
+
+    async function loadIssue(url = currentUrl) {
+        clearIssue();
+        currentUrl = url;
+        const thisRequest = requestId;
+        controller = new AbortController();
         content.hidden = true;
         login.hidden = true;
         retry.hidden = true;
@@ -93,11 +116,14 @@
         root.setAttribute("aria-busy", "true");
 
         try {
-            const response = await fetch(root.dataset.apiUrl, {
+            const response = await fetch(currentUrl, {
+                signal: controller.signal,
                 credentials: "same-origin",
                 headers: { Accept: "application/json" },
                 cache: "no-store",
             });
+
+            if (thisRequest !== requestId) return;
 
             if (response.status === 401) {
                 message.textContent = "Сессия закончилась. Войдите снова.";
@@ -119,20 +145,27 @@
                 throw new Error("Не удалось загрузить задачу.");
             }
 
-            renderIssue(await response.json());
+            const issue = await response.json();
+            if (thisRequest !== requestId) return;
+            renderIssue(issue);
             message.textContent = "";
             content.hidden = false;
-        } catch {
+        } catch (error) {
+            if (thisRequest !== requestId || error.name === "AbortError") return;
             content.hidden = true;
             message.textContent =
                 "Не удалось загрузить задачу. Попробуйте ещё раз.";
             retry.hidden = false;
         } finally {
-            retry.disabled = false;
-            root.setAttribute("aria-busy", "false");
+            if (thisRequest === requestId) {
+                retry.disabled = false;
+                root.setAttribute("aria-busy", "false");
+            }
         }
     }
 
-    retry.addEventListener("click", loadIssue);
-    loadIssue();
+    retry.addEventListener("click", () => loadIssue());
+    root.addEventListener("jira:load-issue", (event) => loadIssue(event.detail.url));
+    root.addEventListener("jira:clear-issue", clearIssue);
+    if (currentUrl) loadIssue();
 })();

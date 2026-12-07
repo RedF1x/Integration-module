@@ -14,6 +14,8 @@ urlpatterns = [
         "login/",
         auth_views.LoginView.as_view(
             template_name="jira_integration/login.html",
+            redirect_authenticated_user=True,
+            next_page="jira_integration:board",
         ),
         name="login",
     ),

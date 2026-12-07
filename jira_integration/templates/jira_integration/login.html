@@ -1,16 +1,105 @@
-<!doctype html>
-<html lang="ru">
-<head>
-    <meta charset="utf-8">
-    <title>Вход в модуль Jira</title>
-</head>
-<body>
-    <h1>Вход в модуль Jira</h1>
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <input type="hidden" name="next" value="{{ next }}">
-        <button type="submit">Войти</button>
-    </form>
-</body>
-</html>
+{% extends "jira_integration/base.html" %}
+
+
+{% block title %}Вход — Модуль Jira{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Стили для красивой карточки входа */
+    .login-wrapper {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: calc(100vh - 200px); /* Чтобы карточка была по центру экрана */
+    }
+    .login-card {
+        background: var(--app-card-bg);
+        padding: clamp(24px, 6vw, 40px);
+        border-radius: var(--app-radius-section);
+        box-shadow: var(--app-shadow-card);
+        border: 1px solid var(--app-border);
+        width: 100%;
+        max-width: 400px;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+    .login-card h1 {
+        margin-top: 0;
+        margin-bottom: 24px;
+        text-align: center;
+        color: var(--app-text-main);
+    }
+    /* Стилизуем поля ввода, которые генерирует Django */
+    .login-card form p {
+        margin-bottom: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        color: var(--app-text-dark);
+        font-size: 0.875rem;
+    }
+    .login-card input[type="text"],
+    .login-card input[type="password"] {
+        width: 100%;
+        padding: 12px 15px;
+        border: 1px solid var(--app-border);
+        border-radius: var(--app-radius-btn);
+        font-family: inherit;
+        font-size: 1rem;
+        outline: none;
+        box-sizing: border-box;
+    }
+    .login-card input:focus {
+        border-color: var(--app-primary);
+        box-shadow: 0 0 0 3px var(--app-primary-glow);
+    }
+    .login-submit-btn {
+        width: 100%;
+        padding: 12px;
+        margin-top: 10px;
+        background: var(--app-primary);
+        color: white;
+        border: none;
+        border-radius: var(--app-radius-btn);
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+    .login-submit-btn:hover {
+        background: var(--app-primary-hover);
+    }
+    .login-card .errorlist {
+        color: var(--app-text-main);
+        padding-left: 20px;
+        overflow-wrap: anywhere;
+    }
+    .login-submit-btn:focus-visible {
+        outline: 2px solid var(--app-primary);
+        outline-offset: 3px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+
+<div class="login-wrapper">
+    <div class="login-card">
+        <h1>Вход в систему</h1>
+
+        <form method="post">
+            <!-- ОБЯЗАТЕЛЬНО: защита формы в Django -->
+            {% csrf_token %}
+
+            <!-- Поля ввода (username, password), которые передает Влад -->
+            {{ form.as_p }}
+
+            <!-- Скрытое поле для редиректа после входа -->
+            <input type="hidden" name="next" value="{{ next }}">
+
+            <button type="submit" class="login-submit-btn">Войти</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -19,8 +19,12 @@
         </a>
 
         {% if user.is_authenticated %}
+        <nav class="jira-navigation" aria-label="Разделы Jira">
+            <a class="jira-nav-link" href="{% url 'jira_integration:board' %}"{% if request.resolver_match.url_name == 'board' %} aria-current="page"{% endif %}>Доска спринта</a>
+            <a class="jira-nav-link" href="{% url 'jira_integration:backlog' %}"{% if request.resolver_match.url_name == 'backlog' %} aria-current="page"{% endif %}>Бэклог</a>
+        </nav>
         <div class="jira-user">
-            <span>{{ user.get_username }}</span>
+            <span title="{{ user.get_username }}">{{ user.get_username }}</span>
 
             <form method="post" action="{% url 'jira_integration:logout' %}">
                 {% csrf_token %}
@@ -32,10 +36,6 @@
     {% endblock %}
 
     <main id="main-content" class="jira-main">
-        <nav class="jira-navigation" aria-label="Разделы Jira">
-            <a href="{% url 'jira_integration:board' %}">Доска спринта</a>
-            <a href="{% url 'jira_integration:backlog' %}">Бэклог</a>
-        </nav>
         {% block content %}{% endblock %}
     </main>
 

@@ -88,8 +88,11 @@
         <p>Для загрузки бэклога включите JavaScript в браузере.</p>
     </noscript>
 </section>
+{% include "jira_integration/includes/issue_dialog.html" %}
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'jira_integration/js/issue.js' %}?v=2" defer></script>
+<script src="{% static 'jira_integration/js/issue-dialog.js' %}" defer></script>
 <script src="{% static 'jira_integration/js/backlog.js' %}" defer></script>
 {% endblock %}
