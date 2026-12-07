@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import api, views
+from .forms import JiraAuthenticationForm
 
 app_name = "jira_integration"
 
@@ -14,6 +15,7 @@ urlpatterns = [
         "login/",
         auth_views.LoginView.as_view(
             template_name="jira_integration/login.html",
+            authentication_form=JiraAuthenticationForm,
             redirect_authenticated_user=True,
             next_page="jira_integration:board",
         ),
