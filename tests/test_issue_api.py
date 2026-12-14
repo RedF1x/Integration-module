@@ -9,6 +9,7 @@ from jira_integration.models import (
     JiraStatus,
     ModuleUser,
 )
+from tests.audience_fixtures import publish_for
 
 pytestmark = pytest.mark.django_db
 
@@ -48,6 +49,10 @@ def intern_user(django_user_model):
             synced_at=now,
         )
 
+    profile = ModuleUser.objects.get(user=user)
+    for key in ("DEMO-1", "DEMO-2"):
+        publish_for(issues[key], profile)
+
     for target in ("DEMO-2", "DEMO-3"):
         JiraIssueLink.objects.create(
             from_issue=issues["DEMO-1"],
@@ -70,11 +75,13 @@ def test_issue_api_returns_own_issue_and_visible_links(client, intern_user):
     assert data["key"] == "DEMO-1"
     assert data["project_key"] == "DEMO"
     assert data["status"]["category"] == "todo"
-    assert data["links"] == [{
-        "link_type": "Relates",
-        "direction": "outward",
-        "target_key": "DEMO-2",
-    }]
+    assert data["links"] == [
+        {
+            "link_type": "Relates",
+            "direction": "outward",
+            "target_key": "DEMO-2",
+        }
+    ]
     assert "owner_ref" not in data
     assert isinstance(data["updated_at"], str)
     assert isinstance(data["synced_at"], str)

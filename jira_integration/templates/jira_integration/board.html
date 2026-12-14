@@ -4,9 +4,11 @@
 {% block title %}Доска спринта — Модуль Jira{% endblock %}
 
 {% block content %}
+{% include "jira_integration/includes/project_picker.html" %}
+{% if not project_selection_required %}
 <section
     id="jira-board"
-    data-api-url="{% url 'jira_integration:api_board' %}"
+    data-api-url="{% url 'jira_integration:api_board' %}{% if selected_project %}?project_key={{ selected_project.project_key|urlencode }}{% endif %}"
     data-issue-url-template="{% url 'jira_integration:issue' key='ISSUEKEY' %}"
 >
     <h1>Доска спринта</h1>
@@ -34,6 +36,7 @@
     </noscript>
 </section>
 {% include "jira_integration/includes/issue_dialog.html" %}
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

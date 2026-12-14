@@ -20,8 +20,8 @@
 
         {% if user.is_authenticated %}
         <nav class="jira-navigation" aria-label="Разделы Jira">
-            <a class="jira-nav-link" href="{% url 'jira_integration:board' %}"{% if request.resolver_match.url_name == 'board' %} aria-current="page"{% endif %}>Доска спринта</a>
-            <a class="jira-nav-link" href="{% url 'jira_integration:backlog' %}"{% if request.resolver_match.url_name == 'backlog' %} aria-current="page"{% endif %}>Бэклог</a>
+            <a class="jira-nav-link" href="{% url 'jira_integration:board' %}{% if selected_project %}?project_key={{ selected_project.project_key|urlencode }}{% endif %}"{% if request.resolver_match.url_name == 'board' %} aria-current="page"{% endif %}>Доска спринта</a>
+            <a class="jira-nav-link" href="{% url 'jira_integration:backlog' %}{% if selected_project %}?project_key={{ selected_project.project_key|urlencode }}{% endif %}"{% if request.resolver_match.url_name == 'backlog' %} aria-current="page"{% endif %}>Бэклог</a>
         </nav>
         <div class="jira-user">
             <span title="{{ user.get_username }}">{{ user.get_username }}</span>

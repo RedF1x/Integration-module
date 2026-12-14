@@ -9,6 +9,7 @@ from jira_integration.models import (
     JiraStatus,
     ModuleUser,
 )
+from tests.audience_fixtures import publish_for
 
 pytestmark = pytest.mark.django_db
 
@@ -55,6 +56,10 @@ def test_board_api_returns_only_own_active_sprint_cards(client, intern_user):
             synced_at=now,
         )
 
+    publish_for(
+        JiraIssue.objects.get(issue_key="DEMO-1"),
+        ModuleUser.objects.get(user=intern_user),
+    )
     client.force_login(intern_user)
     response = client.get(
         reverse("jira_integration:api_board"),

@@ -22,6 +22,8 @@ urlpatterns = [
         name="login",
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("api/projects/", api.projects, name="api_projects"),
+    path("api/backlog/filters/", api.backlog_filters, name="api_backlog_filters"),
     path("api/backlog/", api.backlog, name="api_backlog"),
     path("api/board/", api.board, name="api_board"),
     path("api/status/", api.sync_status, name="api_status"),

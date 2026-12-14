@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from jira_integration.models import JiraIssue, JiraProject, JiraStatus, ModuleUser
+from tests.audience_fixtures import publish_for
 
 pytestmark = pytest.mark.django_db
 
@@ -40,6 +41,10 @@ def test_backlog_api_returns_only_own_cards(client, intern_user):
             synced_at=now,
         )
 
+    publish_for(
+        JiraIssue.objects.get(issue_key="DEMO-1"),
+        ModuleUser.objects.get(user=intern_user),
+    )
     client.force_login(intern_user)
     response = client.get(reverse("jira_integration:api_backlog"))
 
@@ -47,14 +52,16 @@ def test_backlog_api_returns_only_own_cards(client, intern_user):
     data = response.json()
     assert set(data) == {"count", "results", "synced_at"}
     assert data["count"] == 1
-    assert data["results"] == [{
-        "key": "DEMO-1",
-        "summary": "Задача",
-        "status": "К выполнению",
-        "issue_type": "Task",
-        "priority": None,
-        "assignee": None,
-    }]
+    assert data["results"] == [
+        {
+            "key": "DEMO-1",
+            "summary": "Задача",
+            "status": "К выполнению",
+            "issue_type": "Task",
+            "priority": None,
+            "assignee": None,
+        }
+    ]
     assert isinstance(data["synced_at"], str)
 
 

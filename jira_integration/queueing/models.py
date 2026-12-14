@@ -15,3 +15,29 @@ class SyncCursor(models.Model):
     token_hashes = models.JSONField(default=list)
     cursor_restarts = models.PositiveSmallIntegerField(default=0)
     reconcile_pk = models.PositiveBigIntegerField(default=0)
+
+
+class ProjectSyncCursor(models.Model):
+    """New project runner state; the legacy source cursor is not transferred."""
+
+    connection = models.OneToOneField(
+        "jira_integration.ProjectSyncConfig",
+        primary_key=True,
+        on_delete=models.CASCADE,
+        related_name="cursor",
+    )
+    run = models.ForeignKey(
+        "jira_integration.JiraSyncRun",
+        null=True,
+        on_delete=models.SET_NULL,
+    )
+    watermark = models.DateTimeField(null=True)
+    last_full = models.DateTimeField(null=True)
+    next_due = models.DateTimeField(default=timezone.now)
+    phase = models.CharField(max_length=8, default="idle")
+    page_token = models.TextField(default="", blank=True)
+    token_hashes = models.JSONField(default=list)
+    cursor_restarts = models.PositiveSmallIntegerField(default=0)
+    reconcile_pk = models.PositiveBigIntegerField(default=0)
+    retry_count = models.PositiveIntegerField(default=0)
+    last_error = models.CharField(max_length=64, default="", blank=True)

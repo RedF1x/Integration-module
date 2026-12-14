@@ -1,24 +1,76 @@
 from django.core.paginator import Paginator
-from django.db.models import Case, F, Max, Prefetch, When
+from django.db.models import Case, Exists, F, Max, OuterRef, Prefetch, Q, Subquery, When
 from django.shortcuts import get_object_or_404
 
 from .identity import get_identity_provider
-from .models import JiraIssue, JiraIssueLink, JiraSprint, JiraStatus, ModuleUser
+from .models import (
+    BoardStatusOrder,
+    JiraIssue,
+    JiraIssueLink,
+    JiraIssueRecipient,
+    JiraProject,
+    JiraSprint,
+    JiraStatus,
+    ModuleUser,
+)
+
+
+class ProjectSelectionRequired(ValueError):
+    pass
+
+
+def available_projects_for(user):
+    profile = get_identity_provider().get_profile(user)
+    if profile is None or profile.role != ModuleUser.Role.INTERN:
+        return JiraProject.objects.none()
+    return JiraProject.objects.filter(
+        is_enabled=True,
+        sync_config__isnull=False,
+        memberships__module_user=profile,
+    ).order_by("project_key")
+
+
+def select_project(user, project_key=None):
+    projects = available_projects_for(user)
+    if project_key is not None:
+        return get_object_or_404(projects, project_key=project_key)
+    choices = list(projects[:2])
+    if len(choices) > 1:
+        raise ProjectSelectionRequired("Выберите проект.")
+    return choices[0] if choices else None
 
 
 def visible_issues_for(user):
     profile = get_identity_provider().get_profile(user)
-
     if profile is None or profile.role != ModuleUser.Role.INTERN:
         return JiraIssue.objects.none()
-
-    if not profile.owner_ref or not profile.owner_ref.strip():
-        return JiraIssue.objects.none()
-
-    return JiraIssue.objects.filter(
-        project__is_enabled=True,
-        owner_ref=profile.owner_ref,
+    recipients = JiraIssueRecipient.objects.filter(
+        issue_id=OuterRef("pk"),
+        module_user=profile,
     )
+    return (
+        JiraIssue.objects.filter(
+            project__is_enabled=True,
+            project__sync_config__isnull=False,
+            project__memberships__module_user=profile,
+            publication_allowed=True,
+            audience_error="",
+            audience_field_id=F("project__sync_config__audience_field_id"),
+        )
+        .alias(is_recipient=Exists(recipients))
+        .filter(
+            Q(visibility_mode=JiraIssue.Visibility.TEAM)
+            | Q(visibility_mode=JiraIssue.Visibility.SELECTED, is_recipient=True),
+        )
+    )
+
+
+def _project_issues(user, project_key=None):
+    project = select_project(user, project_key)
+    if project is None:
+        return JiraIssue.objects.none()
+    return visible_issues_for(user).filter(project=project)
+
 
 def get_issue(user, key):
     visible = visible_issues_for(user)
@@ -35,9 +87,10 @@ def get_issue(user, key):
 
 
 def get_board(user, project_key=None):
-    visible = visible_issues_for(user).filter(sprint__state=JiraSprint.State.ACTIVE)
-    if project_key is not None:
-        visible = visible.filter(project__project_key=project_key)
+    visible = _project_issues(user, project_key).filter(
+        sprint__state=JiraSprint.State.ACTIVE,
+        sprint__project_id=F("project_id"),
+    )
 
     sprint = (
         JiraSprint.objects.filter(pk__in=visible.values("sprint_id"))
@@ -53,12 +106,17 @@ def get_board(user, project_key=None):
         When(status__category=JiraStatus.Category.DONE, then=2),
         default=3,
     )
+    positions = BoardStatusOrder.objects.filter(
+        connection__project_id=OuterRef("project_id"),
+        status_id=OuterRef("status_id"),
+    ).values("position")[:1]
     issues = (
         visible.filter(sprint=sprint)
+        .alias(board_position=Subquery(positions))
         .select_related("status", "assignee")
         .order_by(
+            F("board_position").asc(nulls_last=True),
             category_order,
-            "status__position",
             "status_id",
             F("rank").asc(nulls_last=True),
             "issue_key",
@@ -81,8 +139,10 @@ def get_board(user, project_key=None):
     return {"sprint": sprint, "columns": list(columns.values()), "synced_at": synced_at}
 
 
-def get_backlog(user, filters=None, sort="rank", page=1, *, page_size=20):
-    issues = _backlog_issues_for(user).exclude(sprint__state=JiraSprint.State.ACTIVE)
+def get_backlog(
+    user, filters=None, sort="rank", page=1, *, page_size=20, project_key=None
+):
+    issues = _backlog_issues_for(user, project_key)
 
     filter_fields = {
         "assignee": "assignee__account_id",
@@ -117,16 +177,14 @@ def get_backlog(user, filters=None, sort="rank", page=1, *, page_size=20):
     }
 
 
-
-
-def _backlog_issues_for(user):
-    return visible_issues_for(user).exclude(
+def _backlog_issues_for(user, project_key=None):
+    return _project_issues(user, project_key).exclude(
         sprint__state=JiraSprint.State.ACTIVE
     )
 
 
-def get_backlog_filter_options(user):
-    issues = _backlog_issues_for(user)
+def get_backlog_filter_options(user, project_key=None):
+    issues = _backlog_issues_for(user, project_key)
 
     return {
         "statuses": list(

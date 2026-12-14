@@ -4,7 +4,8 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from jira_integration.models import JiraSyncRun, ModuleUser
+from jira_integration.models import JiraProject, JiraSyncRun, ModuleUser
+from tests.audience_fixtures import connect_member
 
 pytestmark = pytest.mark.django_db
 
@@ -35,11 +36,16 @@ def test_status_without_sync_runs(client, intern_user):
 
 
 def test_status_reports_latest_failure_and_previous_success(client, intern_user):
+    project = JiraProject.objects.create(
+        jira_id="1", project_key="DEMO", name="Demo", is_enabled=True
+    )
+    config = connect_member(project, ModuleUser.objects.get(user=intern_user))
     now = timezone.now().replace(microsecond=0)
     success_finished = now - timedelta(hours=1)
     failed_started = now - timedelta(minutes=1)
 
     JiraSyncRun.objects.create(
+        connection=config,
         source="mock",
         mode="full",
         status="success",
@@ -47,6 +53,7 @@ def test_status_reports_latest_failure_and_previous_success(client, intern_user)
         finished_at=success_finished,
     )
     JiraSyncRun.objects.create(
+        connection=config,
         source="mock",
         mode="incremental",
         status="failed",
