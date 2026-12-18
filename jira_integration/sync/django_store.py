@@ -62,7 +62,7 @@ class DjangoStore:
         )
 
     @transaction.atomic
-    def upsert_issue(self, dto: IssueDTO) -> bool:
+    def upsert_issue(self, dto: IssueDTO, *, scoped=False) -> bool:
         project = JiraProject.objects.get(project_key=dto.project_key)
         status, _ = JiraStatus.objects.update_or_create(
             jira_id=dto.status.jira_id,
@@ -70,6 +70,7 @@ class DjangoStore:
         )
         issue, created = JiraIssue.objects.update_or_create(
             jira_id=dto.jira_id,
+            **({"project": project} if scoped else {}),
             defaults={
                 "issue_key": dto.key,
                 "project": project,

@@ -1,0 +1,75 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}
+{{ block.super }}
+{% if pending %}<meta http-equiv="refresh" content="2">{% endif %}
+<style>
+.jira-connect {max-width: 720px; margin: 20px 0}
+.jira-connect section {padding: 20px; border: 1px solid var(--hairline-color); border-radius: 8px; margin-bottom: 16px}
+.jira-connect p {line-height: 1.55; margin: 8px 0 14px}
+.jira-connect h2 {margin-top:0}
+.jira-connect select, .jira-connect input[type=text] {min-height: 36px; width: min(100%, 380px); box-sizing:border-box}
+.jira-connect label:not(:has(input)) {font-weight: 600;display:block;margin:12px 0 6px}
+.jira-connect .actions {display:flex; align-items:center; gap:20px; flex-wrap:wrap}
+.jira-connect input[type=submit] {padding: 12px 20px; height:auto}
+.jira-connect .helptext {color: var(--body-quiet-color)}
+.jira-connect .errorlist {margin:8px 0}
+</style>
+{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Админка</a> › <a href="{% url 'admin:jira_integration_jiraproject_changelist' %}">Проекты</a> › Подключение</div>
+{% endblock %}
+{% block content %}
+<div class="jira-connect">
+{% if key_form %}
+<form method="post">{% csrf_token %}
+<section>
+<h2>Найти проект по ключу</h2>
+<p>Укажи часть ключа до дефиса. Например, для задачи GAMMA-1 введи GAMMA. Создавать первую задачу для поиска не нужно.</p>
+{{ key_form.as_div }}
+<p>Воркер получит из Jira доски, поле «Кому показать» и варианты получателей. Поиск ничего не меняет в Jira.</p>
+</section>
+<input type="submit" class="default" value="Найти в Jira">
+</form>
+{% elif pending %}
+<section role="status"><h2>Ищем {{ item.key }} в Jira…</h2><p>Страница обновится автоматически.</p></section>
+{% elif error %}
+<p class="errornote">{{ error }}</p>
+{% else %}
+<section>
+<h2>{{ item.result.name }} · {{ item.key }}</h2>
+{% if existing %}
+<p><strong>Проект уже есть в модуле.</strong> Сохранённые настройки и доступы не изменены.</p>
+<p><a href="{% url 'admin:jira_integration_jiraproject_change' existing.pk %}">Открыть проект и его участников</a></p>
+{% for board in item.result.boards %}<p>Доска — {{ board.name }} · {{ board.id }}</p>{% endfor %}
+{% for id, field in item.result.fields.items %}
+<p>«Кому показать» · {{ id }} · {{ field.types|join:", " }}</p>
+<ul>{% for oid, label in field.options.items %}<li>{{ label }} · {{ oid }}</li>{% endfor %}</ul>
+{% endfor %}
+{% elif not form %}
+<p>У проекта несколько полей «Кому показать». Выберите поле по типу задачи.</p>
+{% for id, field in item.result.fields.items %}<p><a href="?field={{ id }}">{{ field.types|join:", " }} · {{ id }}</a></p>{% endfor %}
+{% else %}
+<p>Поле «Кому показать» найдено для типов задач <strong>{{ form.audience.types|join:", " }}</strong>. Вариант «Вся команда проекта» распознан.</p>
+<p>Для публикации по-прежнему нужна метка <code>intern-visible</code>.</p>
+{% endif %}
+</section>
+{% if form %}
+<form method="post">{% csrf_token %}
+{{ form.non_field_errors }}
+<section>
+<h2>Доска и команда</h2>
+{{ form.board.as_field_group }}
+{{ form.members.as_field_group }}
+</section>
+<section>
+<h2>Персональные задачи</h2>
+<p>Сопоставь варианты из Jira с местными профилями. Выбранные люди получат также доступ к общим задачам. Если оставить вариант без привязки, задачи с ним будут скрыты для всех.</p>
+{% for f in form %}{% if f.name != "members" and f.name != "board" %}{{ f.as_field_group }}{% endif %}{% endfor %}
+</section>
+<div class="actions"><input class="default" type="submit" value="Подключить проект"></div>
+</form>
+{% endif %}
+{% endif %}
+{% if not key_form %}<p><a href="{% url 'admin:jira_connect' %}">Ввести другой ключ</a></p>{% endif %}
+</div>
+{% endblock %}

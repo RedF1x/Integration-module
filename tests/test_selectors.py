@@ -20,6 +20,7 @@ from jira_integration.selectors import (
     get_issue,
     visible_issues_for,
 )
+from tests.audience_fixtures import publish_for
 
 pytestmark = pytest.mark.django_db
 
@@ -37,11 +38,13 @@ def intern(django_user_model):
 
 @pytest.fixture
 def make_issue():
-    status = JiraStatus.objects.create(jira_id="1", name="К выполнению", category="todo")
+    status = JiraStatus.objects.create(
+        jira_id="1", name="К выполнению", category="todo"
+    )
     now = timezone.now()
 
-    def create(key, project, owner_ref, *, sprint=None, rank=None, issue_status=None):
-        return JiraIssue.objects.create(
+    def create(key, project, recipient, *, sprint=None, rank=None, issue_status=None):
+        issue = JiraIssue.objects.create(
             jira_id=key,
             issue_key=key,
             project=project,
@@ -50,24 +53,28 @@ def make_issue():
             rank=rank,
             summary=key,
             issue_type="Task",
-            owner_ref=owner_ref,
+            owner_ref=None,
             updated_jira=now,
             synced_at=now,
         )
 
+        if isinstance(recipient, ModuleUser):
+            publish_for(issue, recipient)
+        return issue
+
     return create
 
 
-def test_intern_sees_only_own_issues_in_enabled_projects(intern, make_issue):
+def test_intern_sees_only_selected_issues_in_enabled_projects(intern, make_issue):
     enabled = JiraProject.objects.create(
         jira_id="1", project_key="DEMO", name="Демо", is_enabled=True
     )
     disabled = JiraProject.objects.create(
         jira_id="2", project_key="OLD", name="Архив", is_enabled=False
     )
-    own = make_issue("DEMO-1", enabled, "intern-1")
-    make_issue("DEMO-2", enabled, "intern-2")
-    make_issue("OLD-1", disabled, "intern-1")
+    own = make_issue("DEMO-1", enabled, intern)
+    make_issue("DEMO-2", enabled, None)
+    make_issue("OLD-1", disabled, intern)
 
     assert list(visible_issues_for(intern.user)) == [own]
 
@@ -79,17 +86,20 @@ def test_empty_owner_cannot_see_unassigned_issue(intern, make_issue, empty_ref):
     project = JiraProject.objects.create(
         jira_id="1", project_key="DEMO", name="Демо", is_enabled=True
     )
-    make_issue("DEMO-1", project, empty_ref)
+    issue = make_issue("DEMO-1", project, None)
+    issue.owner_ref = empty_ref
+    issue.save()
 
     assert not visible_issues_for(intern.user).exists()
+
 
 def test_get_issue_returns_only_links_to_visible_targets(intern, make_issue):
     project = JiraProject.objects.create(
         jira_id="1", project_key="DEMO", name="Демо", is_enabled=True
     )
-    own = make_issue("DEMO-1", project, "intern-1")
-    visible_target = make_issue("DEMO-2", project, "intern-1")
-    hidden_target = make_issue("DEMO-3", project, "intern-2")
+    own = make_issue("DEMO-1", project, intern)
+    visible_target = make_issue("DEMO-2", project, intern)
+    hidden_target = make_issue("DEMO-3", project, None)
 
     for target in (visible_target, hidden_target):
         JiraIssueLink.objects.create(
@@ -110,11 +120,10 @@ def test_get_issue_returns_404_for_foreign_or_missing_key(intern, make_issue, ke
     project = JiraProject.objects.create(
         jira_id="1", project_key="DEMO", name="Демо", is_enabled=True
     )
-    make_issue("DEMO-2", project, "intern-2")
+    make_issue("DEMO-2", project, None)
 
     with pytest.raises(Http404):
         get_issue(intern.user, key)
-
 
 
 def test_board_groups_and_orders_only_visible_active_issues(intern, make_issue):
@@ -128,11 +137,11 @@ def test_board_groups_and_orders_only_visible_active_issues(intern, make_issue):
         jira_id="2", name="Готово", category=JiraStatus.Category.DONE
     )
 
-    make_issue("DEMO-1", project, "intern-1", sprint=sprint, rank="b")
-    make_issue("DEMO-2", project, "intern-1", sprint=sprint, rank="a")
-    make_issue("DEMO-3", project, "intern-1", sprint=sprint, issue_status=done)
-    make_issue("DEMO-4", project, "intern-2", sprint=sprint)
-    make_issue("DEMO-5", project, "intern-1")
+    make_issue("DEMO-1", project, intern, sprint=sprint, rank="b")
+    make_issue("DEMO-2", project, intern, sprint=sprint, rank="a")
+    make_issue("DEMO-3", project, intern, sprint=sprint, issue_status=done)
+    make_issue("DEMO-4", project, None, sprint=sprint)
+    make_issue("DEMO-5", project, intern)
 
     board = get_board(intern.user, project_key="DEMO")
 
@@ -153,7 +162,7 @@ def test_board_hides_sprint_with_only_foreign_issues(intern, make_issue):
     sprint = JiraSprint.objects.create(
         jira_id="10", project=project, name="Спринт 1", state=JiraSprint.State.ACTIVE
     )
-    make_issue("DEMO-1", project, "intern-2", sprint=sprint)
+    make_issue("DEMO-1", project, None, sprint=sprint)
 
     assert get_board(intern.user) == {"sprint": None, "columns": [], "synced_at": None}
 
@@ -162,14 +171,18 @@ def test_backlog_excludes_active_and_foreign_issues(intern, make_issue):
     project = JiraProject.objects.create(
         jira_id="1", project_key="DEMO", name="Демо", is_enabled=True
     )
-    for state in (JiraSprint.State.ACTIVE, JiraSprint.State.FUTURE, JiraSprint.State.CLOSED):
+    for state in (
+        JiraSprint.State.ACTIVE,
+        JiraSprint.State.FUTURE,
+        JiraSprint.State.CLOSED,
+    ):
         sprint = JiraSprint.objects.create(
             jira_id=state, project=project, name=state, state=state
         )
-        make_issue(f"DEMO-{state}", project, "intern-1", sprint=sprint)
+        make_issue(f"DEMO-{state}", project, intern, sprint=sprint)
 
-    make_issue("DEMO-own", project, "intern-1")
-    make_issue("DEMO-other", project, "intern-2")
+    make_issue("DEMO-own", project, intern)
+    make_issue("DEMO-other", project, None)
 
     backlog = get_backlog(intern.user, sort="key")
 
@@ -185,9 +198,9 @@ def test_backlog_filters_before_counting_and_paging(intern, make_issue):
     project = JiraProject.objects.create(
         jira_id="1", project_key="DEMO", name="Демо", is_enabled=True
     )
-    make_issue("DEMO-1", project, "intern-1", rank="b")
-    make_issue("DEMO-2", project, "intern-1", rank="a")
-    bug = make_issue("DEMO-3", project, "intern-1", rank="0")
+    make_issue("DEMO-1", project, intern, rank="b")
+    make_issue("DEMO-2", project, intern, rank="a")
+    bug = make_issue("DEMO-3", project, intern, rank="0")
     bug.issue_type = "Bug"
     bug.save(update_fields=["issue_type"])
 
@@ -216,7 +229,7 @@ def backlog_with_details(intern, make_issue):
         ("DEMO-3", None, done, now - timedelta(days=1), None),
     ]
     for key, assignee, status, updated, priority in rows:
-        issue = make_issue(key, project, intern.owner_ref, issue_status=status)
+        issue = make_issue(key, project, intern, issue_status=status)
         JiraIssue.objects.filter(pk=issue.pk).update(
             assignee=assignee, updated_jira=updated, priority_order=priority
         )
@@ -232,7 +245,9 @@ def backlog_with_details(intern, make_issue):
         ({"assignee": "acc-alex", "status": "2"}, ["DEMO-2"]),
     ],
 )
-def test_backlog_filters_by_assignee_and_status(backlog_with_details, filters, expected_keys):
+def test_backlog_filters_by_assignee_and_status(
+    backlog_with_details, filters, expected_keys
+):
     result = get_backlog(backlog_with_details, filters=filters, sort="key")
 
     assert result["count"] == len(expected_keys)
@@ -255,7 +270,7 @@ def test_backlog_sort_order(backlog_with_details, sort, expected_keys):
 def test_backlog_loads_card_details_without_extra_queries(
     backlog_with_details, django_assert_num_queries
 ):
-    with django_assert_num_queries(4):
+    with django_assert_num_queries(6):
         result = get_backlog(backlog_with_details, sort="key")
         cards = [
             (issue.status.name, issue.assignee.display_name if issue.assignee else None)
@@ -281,16 +296,16 @@ def test_backlog_filter_options_include_only_visible_backlog(
     )
 
     for key in ("DEMO-1", "DEMO-2"):
-        issue = make_issue(key, project, intern.owner_ref)
+        issue = make_issue(key, project, intern)
         issue.assignee = own_assignee
         issue.save(update_fields=["assignee"])
 
     hidden_project = project
-    hidden_owner = intern.owner_ref
+    hidden_owner = intern
     hidden_sprint = None
 
     if hidden_reason == "foreign":
-        hidden_owner = "another-owner"
+        hidden_owner = None
     elif hidden_reason == "disabled":
         hidden_project = JiraProject.objects.create(
             jira_id="2", project_key="OLD", name="Old", is_enabled=False

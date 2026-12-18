@@ -1,0 +1,12 @@
+{% if available_projects %}
+<form method="get" class="jira-toolbar" aria-label="Выбор проекта">
+    <label for="jira-project">Проект:</label>
+    <select name="project_key" id="jira-project" class="jira-button">
+        {% for project in available_projects %}
+        <option value="{{ project.project_key }}"{% if project.pk == selected_project.pk %} selected{% endif %}>{{ project.name }} ({{ project.project_key }})</option>
+        {% endfor %}
+    </select>
+    <button class="jira-button" type="submit">Открыть проект</button>
+</form>
+{% endif %}
+{% if project_selection_required %}<p>Выберите проект, чтобы загрузить задачи.</p>{% endif %}

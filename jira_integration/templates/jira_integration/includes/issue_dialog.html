@@ -1,0 +1,13 @@
+<dialog id="issue-dialog" class="jira-issue-dialog" aria-labelledby="issue-dialog-title"
+    data-api-url-template="{% url 'jira_integration:api_issue' key='ISSUEKEY' %}">
+    <header class="jira-issue-dialog-header">
+        <h2 id="issue-dialog-title">Карточка задачи</h2>
+        <a id="issue-page-link" class="jira-button" href="{% url 'jira_integration:board' %}">Открыть страницу</a>
+        <button id="issue-dialog-close" class="jira-button" type="button" aria-label="Закрыть карточку задачи" autofocus>&times;</button>
+    </header>
+    <div class="jira-issue-dialog-body">
+        <section id="jira-issue" data-issue-url-template="{% url 'jira_integration:issue' key='ISSUEKEY' %}">
+            {% include "jira_integration/includes/issue_content.html" with in_dialog=True %}
+        </section>
+    </div>
+</dialog>

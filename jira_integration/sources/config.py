@@ -1,6 +1,7 @@
 """Настройки слоя А. Читаются из окружения после загрузки Django settings."""
 
 import os
+import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -17,8 +18,12 @@ class DataConfig:
     priority_ids: tuple[str, ...] = ("1", "2", "3", "4", "5")
 
     def __post_init__(self):
-        if (self.project_key, self.board_id) != ("SCRUM", 1):
-            raise SourceError("Спринт 2 поддерживает только SCRUM и доску 1")
+        if not isinstance(self.project_key, str) or not re.fullmatch(
+            r"[A-Z][A-Z0-9_]*", self.project_key
+        ):
+            raise SourceError("Некорректный ключ проекта")
+        if type(self.board_id) is not int or self.board_id <= 0:
+            raise SourceError("Некорректный ID доски")
         if not 60 <= self.overlap_seconds <= 86400:
             raise SourceError("JIRA_OVERLAP_SECONDS: допустимо 60..86400")
         if (
@@ -31,19 +36,29 @@ class DataConfig:
             )
 
     @classmethod
-    def from_env(cls):
+    def from_env(cls, *, connection=None):
         def flag(name):
             value = os.environ.get(name, "false").lower()
             if value not in {"true", "false"}:
                 raise SourceError(f"{name}: требуется true или false")
             return value == "true"
 
-        if os.environ.get("OWNER_SOURCE", "assignee") != "assignee":
-            raise SourceError("Спринт 2 поддерживает OWNER_SOURCE=assignee")
         try:
+            if connection is None:
+                # Прежний загрузчик умеет записывать только этот проект.
+                if (
+                    os.environ.get("JIRA_PROJECT_KEYS", "SCRUM") != "SCRUM"
+                    or int(os.environ.get("JIRA_BOARD_ID", "1")) != 1
+                    or os.environ.get("OWNER_SOURCE", "assignee") != "assignee"
+                ):
+                    raise SourceError("Для других проектов требуется ProjectSyncConfig")
+                project_key, board_id = "SCRUM", 1
+            else:
+                project_key = connection.project.project_key
+                board_id = connection.board_id
             return cls(
-                project_key=os.environ.get("JIRA_PROJECT_KEYS", "SCRUM"),
-                board_id=int(os.environ.get("JIRA_BOARD_ID", "1")),
+                project_key=project_key,
+                board_id=board_id,
                 descriptions=flag("JIRA_INCLUDE_DESCRIPTION"),
                 comments=flag("JIRA_INCLUDE_COMMENTS"),
                 overlap_seconds=int(os.environ.get("JIRA_OVERLAP_SECONDS", "300")),

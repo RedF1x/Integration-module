@@ -37,9 +37,7 @@ def link_profile():
 
 @pytest.mark.parametrize("already_linked", [False, True])
 @pytest.mark.parametrize("empty_owner", [None, "", "   "])
-def test_fills_empty_owner_and_can_be_repeated(
-    profile, already_linked, empty_owner
-):
+def test_fills_empty_owner_and_can_be_repeated(profile, already_linked, empty_owner):
     jira_user = JiraUser.objects.create(
         account_id="jira-101",
         display_name="Intern",
@@ -97,7 +95,7 @@ def test_link_without_flag_preserves_owner(profile):
     assert profile.owner_ref == "custom-owner"
 
 
-def test_link_makes_only_own_issues_visible_in_api(client, profile):
+def test_legacy_link_does_not_grant_audience_access(client, profile):
     jira_user = JiraUser.objects.create(
         account_id="jira-101",
         display_name="Intern",
@@ -146,7 +144,7 @@ def test_link_makes_only_own_issues_visible_in_api(client, profile):
 
     after = client.get(backlog_url)
     assert after.status_code == 200
-    assert after.json()["count"] == 1
-    assert [item["key"] for item in after.json()["results"]] == ["DEMO-1"]
-    assert client.get(own_url).status_code == 200
+    assert after.json()["count"] == 0
+    assert after.json()["results"] == []
+    assert client.get(own_url).status_code == 404
     assert client.get(foreign_url).status_code == 404

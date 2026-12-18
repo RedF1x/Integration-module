@@ -1,0 +1,33 @@
+    <p id="issue-message" role="status" aria-live="polite">
+        Загружаем задачу…
+    </p>
+
+    <a
+        id="issue-login"
+        href="{% url 'jira_integration:login' %}?next={{ request.path|urlencode }}"
+        hidden
+    >Войти снова</a>
+
+    <button id="issue-retry" class="jira-button" type="button" hidden>
+        Повторить загрузку
+    </button>
+
+    <article id="issue-content" class="jira-panel" hidden>
+        <strong id="issue-key"></strong>
+        {% if in_dialog %}<h2 id="issue-summary"></h2>{% else %}<h1 id="issue-summary"></h1>{% endif %}
+        <dl id="issue-details"></dl>
+
+        {% if in_dialog %}<h3>Описание</h3>{% else %}<h2>Описание</h2>{% endif %}
+        <p>Показ описаний пока отключён.</p>
+
+        {% if in_dialog %}<h3>Дополнительные поля</h3>{% else %}<h2>Дополнительные поля</h2>{% endif %}
+        <dl id="issue-fields"></dl>
+        <p id="issue-fields-empty" hidden>Нет доступных дополнительных полей.</p>
+
+        {% if in_dialog %}<h3>Связанные задачи</h3>{% else %}<h2>Связанные задачи</h2>{% endif %}
+        <ul id="issue-links"></ul>
+        <p id="issue-links-empty" hidden>Нет доступных связанных задач.</p>
+
+        {% if in_dialog %}<h3>Комментарии</h3>{% else %}<h2>Комментарии</h2>{% endif %}
+        <p>Показ комментариев пока отключён.</p>
+    </article>

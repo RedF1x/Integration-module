@@ -54,6 +54,8 @@ class RawFileSource(RawSource):
                 self._read(m["statuses"]),
                 self._pages(m["priorities"]),
                 self.config.priority_ids,
+                project_key=self.config.project_key,
+                board_id=self.config.board_id,
             )
         except (KeyError, TypeError):
             raise SourceError("Неполный raw-манифест") from None

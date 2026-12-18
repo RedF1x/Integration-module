@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from jira_integration.models import JiraIssue, JiraProject, JiraStatus, ModuleUser
+from tests.audience_fixtures import publish_for
 
 pytestmark = pytest.mark.django_db
 
@@ -19,9 +20,7 @@ def issue_setup(django_user_model):
     project = JiraProject.objects.create(
         jira_id="1", project_key="DEMO", name="Demo", is_enabled=True
     )
-    status = JiraStatus.objects.create(
-        jira_id="1", name="To Do", category="todo"
-    )
+    status = JiraStatus.objects.create(jira_id="1", name="To Do", category="todo")
     now = timezone.now()
     for key, owner in [("DEMO-1", "owner-1"), ("DEMO-2", "owner-2")]:
         JiraIssue.objects.create(
@@ -35,6 +34,7 @@ def issue_setup(django_user_model):
             updated_jira=now,
             synced_at=now,
         )
+    publish_for(JiraIssue.objects.get(issue_key="DEMO-1"), profile)
     return user, profile, project
 
 
@@ -88,9 +88,7 @@ def test_disabled_project_issue_page_returns_404(client, issue_setup):
         (ModuleUser.Role.STAFF, True, 200),
     ],
 )
-def test_issue_page_checks_profile(
-    client, issue_setup, role, active, expected_status
-):
+def test_issue_page_checks_profile(client, issue_setup, role, active, expected_status):
     user, profile, _ = issue_setup
     profile.role = role
     profile.is_active = active

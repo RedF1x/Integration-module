@@ -1,0 +1,85 @@
+{
+  "empty": {
+    "id": "10075",
+    "key": "SCRUM-22",
+    "fields": {
+      "project": {
+        "key": "SCRUM"
+      },
+      "labels": [
+        "audience-test-1214",
+        "intern-visible"
+      ],
+      "assignee": null,
+      "customfield_10079": null
+    }
+  },
+  "team": {
+    "id": "10075",
+    "key": "SCRUM-22",
+    "fields": {
+      "project": {
+        "key": "SCRUM"
+      },
+      "labels": [
+        "audience-test-1214",
+        "intern-visible"
+      ],
+      "assignee": null,
+      "customfield_10079": [
+        {
+          "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10020",
+          "value": "Вся команда проекта",
+          "id": "10020"
+        }
+      ]
+    }
+  },
+  "single": {
+    "id": "10075",
+    "key": "SCRUM-22",
+    "fields": {
+      "project": {
+        "key": "SCRUM"
+      },
+      "labels": [
+        "audience-test-1214",
+        "intern-visible"
+      ],
+      "assignee": null,
+      "customfield_10079": [
+        {
+          "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10021",
+          "value": "Практикант 1",
+          "id": "10021"
+        }
+      ]
+    }
+  },
+  "pair": {
+    "id": "10075",
+    "key": "SCRUM-22",
+    "fields": {
+      "project": {
+        "key": "SCRUM"
+      },
+      "labels": [
+        "audience-test-1214",
+        "intern-visible"
+      ],
+      "assignee": null,
+      "customfield_10079": [
+        {
+          "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10021",
+          "value": "Практикант 1",
+          "id": "10021"
+        },
+        {
+          "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10022",
+          "value": "Практикант 2",
+          "id": "10022"
+        }
+      ]
+    }
+  }
+}

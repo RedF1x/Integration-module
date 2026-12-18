@@ -61,14 +61,18 @@ class RestSource(RawSource):
                 raise SourceError(
                     "Не определён часовой пояс JQL-пользователя"
                 ) from None
+            project = f"/rest/api/3/project/{self.config.project_key}"
+            board = f"/rest/agile/1.0/board/{self.config.board_id}"
             self._catalog = build_catalog(
-                self._metadata("/rest/api/3/project/SCRUM"),
+                self._metadata(project),
                 self._metadata("/rest/api/3/field"),
-                self._metadata("/rest/agile/1.0/board/1/configuration"),
-                self._list("/rest/agile/1.0/board/1/sprint"),
-                self._metadata("/rest/api/3/project/SCRUM/statuses"),
+                self._metadata(board + "/configuration"),
+                self._list(board + "/sprint"),
+                self._metadata(project + "/statuses"),
                 self._metadata("/rest/api/3/priority/search", paginated=True),
                 self.config.priority_ids,
+                project_key=self.config.project_key,
+                board_id=self.config.board_id,
             )
         return self._catalog
 
@@ -97,7 +101,7 @@ class RestSource(RawSource):
 
     def _search_body(self, since, until, extra_fields):
         fields = self._fields(extra_fields)
-        jql = 'project = "SCRUM"'
+        jql = f'project = "{self.config.project_key}"'
         for boundary, operator in [(since, ">="), (until, "<")]:
             if boundary is not None:
                 if boundary.utcoffset() is None:
@@ -196,9 +200,8 @@ class RestSource(RawSource):
             yield [raw], set()
 
     def raw_issue_detail(self, key, *, extra_fields=()):
-        if not re.fullmatch(r"SCRUM-[0-9]+", key):
-            raise SourceError("Ключ задачи вне области SCRUM")
-        return self.http.request(
+        self._check_key(key)
+        row = self.http.request(
             "GET",
             "/rest/api/3/issue/" + quote(key, safe=""),
             params={
@@ -207,9 +210,16 @@ class RestSource(RawSource):
             },
         )
 
+        if not isinstance(row, dict) or row.get("key") != key:
+            raise SourceError("Jira вернула другой ключ задачи")
+        return row
+
+    def _check_key(self, key):
+        if not re.fullmatch(rf"{self.config.project_key}-[0-9]+", key):
+            raise SourceError("Ключ задачи вне области проекта")
+
     def comments(self, key):
-        if not re.fullmatch(r"SCRUM-[0-9]+", key):
-            raise SourceError("Ключ задачи вне области SCRUM")
+        self._check_key(key)
         return self._list(
             f"/rest/api/3/issue/{key}/comment", "comments", expand="renderedBody"
         )

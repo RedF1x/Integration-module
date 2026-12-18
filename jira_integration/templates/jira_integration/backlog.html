@@ -4,9 +4,11 @@
 {% block title %}Бэклог — Модуль Jira{% endblock %}
 
 {% block content %}
+{% include "jira_integration/includes/project_picker.html" %}
+{% if not project_selection_required %}
 <section
     id="jira-backlog"
-    data-api-url="{% url 'jira_integration:api_backlog' %}"
+    data-api-url="{% url 'jira_integration:api_backlog' %}{% if selected_project %}?project_key={{ selected_project.project_key|urlencode }}{% endif %}"
     data-issue-url-template="{% url 'jira_integration:issue' key='ISSUEKEY' %}"
 >
     <h1>Бэклог</h1>
@@ -88,8 +90,12 @@
         <p>Для загрузки бэклога включите JavaScript в браузере.</p>
     </noscript>
 </section>
+{% include "jira_integration/includes/issue_dialog.html" %}
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'jira_integration/js/issue.js' %}?v=2" defer></script>
+<script src="{% static 'jira_integration/js/issue-dialog.js' %}" defer></script>
 <script src="{% static 'jira_integration/js/backlog.js' %}" defer></script>
 {% endblock %}

@@ -1,4 +1,4 @@
-from .models import JiraFieldDef
+from .models import JiraFieldDef, ProjectSyncConfig
 
 
 def serialize_card(issue):
@@ -36,43 +36,53 @@ def serialize_issue(issue):
     data = serialize_card(issue)
 
     if issue.assignee is not None:
-        data["assignee"].update({
-            "account_id": issue.assignee.account_id,
-            "email": issue.assignee.email,
-        })
-
-    display_fields = JiraFieldDef.objects.filter(
-        is_enabled=True,
-        purpose=JiraFieldDef.Purpose.DISPLAY,
-    ).values_list("jira_field_id", flat=True)
-
-    data.update({
-        "jira_id": issue.jira_id,
-        "project_key": issue.project.project_key,
-        "status": {
-            "jira_id": issue.status.jira_id,
-            "name": issue.status.name,
-            "category": issue.status.category,
-        },
-        "updated_at": issue.updated_jira,
-        "rank": issue.rank,
-        "sprint": serialize_sprint(issue.sprint),
-        "labels": issue.labels,
-        "description_html": None,
-        "custom_fields": {
-            field_id: issue.custom_fields[field_id]
-            for field_id in display_fields
-            if field_id in issue.custom_fields
-        },
-        "comments": [],
-        "links": [
+        data["assignee"].update(
             {
-                "link_type": link.link_type,
-                "direction": link.direction,
-                "target_key": link.to_key,
+                "account_id": issue.assignee.account_id,
+                "email": issue.assignee.email,
             }
-            for link in issue.visible_links
-        ],
-        "synced_at": issue.synced_at,
-    })
+        )
+
+    display_fields = (
+        JiraFieldDef.objects.filter(
+            is_enabled=True,
+            purpose=JiraFieldDef.Purpose.DISPLAY,
+        )
+        .exclude(
+            jira_field_id__in=ProjectSyncConfig.objects.values("audience_field_id"),
+        )
+        .values_list("jira_field_id", flat=True)
+    )
+
+    data.update(
+        {
+            "jira_id": issue.jira_id,
+            "project_key": issue.project.project_key,
+            "status": {
+                "jira_id": issue.status.jira_id,
+                "name": issue.status.name,
+                "category": issue.status.category,
+            },
+            "updated_at": issue.updated_jira,
+            "rank": issue.rank,
+            "sprint": serialize_sprint(issue.sprint),
+            "labels": issue.labels,
+            "description_html": None,
+            "custom_fields": {
+                field_id: issue.custom_fields[field_id]
+                for field_id in display_fields
+                if field_id in issue.custom_fields
+            },
+            "comments": [],
+            "links": [
+                {
+                    "link_type": link.link_type,
+                    "direction": link.direction,
+                    "target_key": link.to_key,
+                }
+                for link in issue.visible_links
+            ],
+            "synced_at": issue.synced_at,
+        }
+    )
     return data

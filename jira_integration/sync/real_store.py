@@ -37,6 +37,10 @@ class RealStore(DjangoStore):
 
     @transaction.atomic
     def start_run(self, mode):
+        from jira_integration.models import ProjectSyncConfig
+
+        if ProjectSyncConfig.objects.exists():
+            raise SyncBusy("Настроены проекты. Используйте проектную синхронизацию.")
         if (
             SyncCursor.objects.filter(run__status="running")
             .exclude(phase="idle")
