@@ -57,10 +57,21 @@ def build_catalog(
     statuses,
     priorities,
     priority_ids=("1", "2", "3", "4", "5"),
+    *,
+    project_key="SCRUM",
+    board_id=1,
 ):
     try:
-        if project["key"] != "SCRUM" or board["id"] != 1:
+        if project["key"] != project_key or board["id"] != board_id:
             raise ValueError("Чужая область")
+        location = board.get("location")
+        if (
+            not isinstance(location, dict)
+            or location.get("type") != "project"
+            or location.get("key") != project_key
+            or identifier(location["id"]) != identifier(project["id"])
+        ):
+            raise ValueError("Доска другого проекта")
         sprint_fields = [
             f["id"]
             for f in fields
@@ -85,7 +96,7 @@ def build_catalog(
             for status in column["statuses"]:
                 positions[identifier(status["id"])] = len(positions)
         return Catalog(
-            ProjectDTO(identifier(project["id"]), "SCRUM", text(project["name"])),
+            ProjectDTO(identifier(project["id"]), project_key, text(project["name"])),
             parsed_sprints,
             parsed_statuses,
             positions,

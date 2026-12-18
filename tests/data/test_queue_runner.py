@@ -8,41 +8,43 @@ from django.utils import timezone
 from procrastinate.exceptions import AlreadyEnqueued
 
 from jira_integration.queueing import tasks
-from jira_integration.queueing.models import SyncCursor
+from jira_integration.queueing.models import ProjectSyncCursor
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("more", [True, False])
-def test_next_job_is_immediate_for_page_or_scheduled_for_poll(monkeypatch, more):
+def test_next_job_is_immediate_for_page_or_scheduled_for_poll(monkeypatch, more, world):
+    cfg = world[2]["ALPHA"]
     next_due = timezone.now() + timedelta(minutes=10)
-    SyncCursor.objects.create(pk="mock", next_due=next_due)
+    ProjectSyncCursor.objects.create(connection=cfg, next_due=next_due)
     source = SimpleNamespace(kind="mock")
     step = Mock(return_value=more)
     configure = Mock()
-    monkeypatch.setattr(tasks, "worker_source", lambda: source)
-    monkeypatch.setattr(tasks, "process_step", step)
-    monkeypatch.setattr(tasks.sync_page, "configure", configure)
+    monkeypatch.setattr(tasks, "worker_source", lambda *args: source)
+    monkeypatch.setattr(tasks, "project_step", step)
+    monkeypatch.setattr(tasks.sync_project_page, "configure", configure)
 
-    tasks.sync_page()
+    tasks.sync_project_page(connection_id=cfg.pk)
 
     step.assert_called_once_with(
+        cfg.pk,
         source,
         poll_seconds=tasks.settings.JIRA_SYNC_INTERVAL_SEC,
         reconcile_seconds=tasks.settings.JIRA_RECONCILE_INTERVAL_SEC,
     )
-    configure.assert_called_once_with(schedule_at=None if more else next_due)
-    configure.return_value.defer.assert_called_once_with()
+    configure.assert_called_once_with(
+        queueing_lock=f"jira-project-{cfg.pk}", schedule_at=None if more else next_due
+    )
+    configure.return_value.defer.assert_called_once_with(connection_id=cfg.pk)
 
 
 def test_watchdog_and_page_completion_coalesce(monkeypatch):
     configure = Mock()
     configure.return_value.defer.side_effect = AlreadyEnqueued()
-    monkeypatch.setattr(tasks, "worker_source", lambda: SimpleNamespace(kind="mock"))
-    monkeypatch.setattr(tasks, "process_step", Mock(return_value=True))
-    monkeypatch.setattr(tasks.sync_page, "configure", configure)
+    monkeypatch.setattr(tasks.sync_project_page, "configure", configure)
 
-    tasks.sync_page(timestamp=1)
-    configure.return_value.defer.assert_called_once_with()
+    tasks.enqueue(1)
+    configure.return_value.defer.assert_called_once_with(connection_id=1)
 
 
 @pytest.mark.django_db(transaction=True)

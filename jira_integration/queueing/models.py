@@ -1,5 +1,17 @@
+import uuid
+
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+
+class ProjectLookup(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    key = models.CharField(max_length=64)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    result = models.JSONField(null=True)
+    error = models.TextField(blank=True)
 
 
 class SyncCursor(models.Model):

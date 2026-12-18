@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.urls import path
 
 from .models import (
     AudienceOptionBinding,
@@ -18,6 +19,7 @@ from .models import (
     ProjectMembership,
     ProjectSyncConfig,
 )
+from .project_wizard import connect_project
 
 
 @admin.register(JiraIssue)
@@ -78,6 +80,21 @@ class JiraProjectAdmin(admin.ModelAdmin):
     list_display = ("project_key", "name", "is_enabled")
     search_fields = ("project_key", "name")
     inlines = [MembershipInline]
+    change_list_template = "jira_integration/admin/project_list.html"
+
+    def get_urls(self):
+        return [
+            path(
+                "connect/",
+                self.admin_site.admin_view(connect_project),
+                name="jira_connect",
+            ),
+            path(
+                "connect/<uuid:lookup_id>/",
+                self.admin_site.admin_view(connect_project),
+                name="jira_connect_result",
+            ),
+        ] + super().get_urls()
 
 
 @admin.register(ProjectMembership)
